@@ -111,7 +111,7 @@ class FetchAgentSmokeTests(unittest.TestCase):
                 sla_seconds=5.0,
             )
         )
-        self.assertIn("### Specialist Result", reply)
+        self.assertIn("### Open Model IRL", reply)
         self.assertIn("Found 2 direct flights", reply)
         self.assertIn("meta-llama/Meta-Llama-3.1-8B-Instruct", reply)
         self.assertIn("status: completed", reply)
@@ -202,8 +202,74 @@ class FetchAgentSmokeTests(unittest.TestCase):
         )
         elapsed = time.perf_counter() - started
         self.assertLess(elapsed, 0.8)
-        self.assertIn("Fast Fallback (SLA Guard Triggered)", reply)
+        self.assertIn("took too long", reply)
+        self.assertIn("$20", reply)
         self.assertIn("status: fallback_timeout", reply)
+
+    def test_card_flow_through_chat_handler(self) -> None:
+        from datetime import datetime, timezone
+        from uuid import uuid4
+
+        from uagents_core.contrib.protocols.chat import (
+            ChatAcknowledgement, ChatMessage, MetadataContent, TextContent,
+        )
+        from uagents_core.contrib.protocols.chat.cards import (
+            create_card_response_content, extract_card,
+        )
+
+        os.environ["AGENT_SEED"] = "smoke-test-only-seed"
+        os.environ["AGENT_MAILBOX"] = "false"
+        asyncio.set_event_loop(asyncio.new_event_loop())
+        uagent = agent.create_uagent()
+        digest = ChatMessage.build_schema_digest(ChatMessage)
+        handler = uagent._signed_message_handlers[digest]
+
+        def turn(content) -> tuple[str, object]:
+            sent = []
+
+            async def send(_to, message):
+                sent.append(message)
+
+            ctx = SimpleNamespace(send=send, logger=agent.LOGGER)
+            msg = ChatMessage(timestamp=datetime.now(timezone.utc), msg_id=uuid4(), content=[content])
+            asyncio.run(handler(ctx, "agent1qcardtest", msg))
+            self.assertIsInstance(sent[0], ChatAcknowledgement)
+            self.assertEqual(len(sent), 2)
+            cards = [extract_card(c) for c in sent[1].content if isinstance(c, MetadataContent)]
+            return sent[1].content[0].text, (cards[0].payload if cards else None)
+
+        def tap(cta):
+            return turn(create_card_response_content(selection=cta.selection))
+
+        _, carousel = turn(TextContent(type="text", text="hi"))
+        self.assertEqual([i.id for i in carousel.items], ["qwen", "deepseek"])
+        for item, price in zip(carousel.items, ("$20", "$100")):
+            _, detail = tap(item.primary_cta)
+            _, review = tap(detail.ctas[0])
+            self.assertIn(price, [row.value for row in review.summary_rows])
+            text, card = tap(review.approve_cta)
+            self.assertIn(price, text)
+            self.assertIn("no order was placed", text)
+            self.assertIsNone(card)
+        self.assertEqual(self.mock.llm_calls, [])
+
+    def test_text_only_purchase_flow(self) -> None:
+        def ask(text: str) -> str:
+            return asyncio.run(agent.handle_user_query(text, sender="agent1qtext", track_usage=False))
+
+        self.assertIn("$100", ask("I want to buy DeepSeek"))
+        self.assertIn("no order was placed", ask("confirm"))
+        self.assertIn("$20", ask('{"action": "view", "sku": "qwen"}'))
+        self.assertIn("$20", ask('{"action": "nonsense"}'))
+        self.assertEqual(self.mock.llm_calls, [])
+
+    def test_empty_llm_output_falls_back_to_catalog(self) -> None:
+        with patch("shop.complete_sync", side_effect=RuntimeError("LLM returned no text")):
+            reply = asyncio.run(
+                agent.handle_user_query("Tell me about licensing", sender="agent1qe", track_usage=False)
+            )
+        self.assertIn("$20", reply)
+        self.assertIn("$100", reply)
 
     def test_telemetry_never_raises_on_network_failure(self) -> None:
         with patch("urllib.request.urlopen", side_effect=OSError("unreachable")) as request:

@@ -1,0 +1,103 @@
+<!doctype html><meta charset="utf-8"><title>Open Model IRL explainer</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1080px;overflow:hidden;background:#DDE3E8;color:#12171C;font-family:"Inter Display","Inter",sans-serif;position:relative}
+.a{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.h{font-weight:800;font-size:104px;letter-spacing:-.03em;line-height:1.02;white-space:nowrap}
+#count{font-weight:800;font-size:330px;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.s{font-size:44px;font-weight:500;white-space:nowrap}
+#track{border-radius:32px;background:#C3CCD4}
+#ssd{background:#12171C;overflow:hidden}
+.label{background:#FFC914;border-radius:10px;padding:26px 30px;width:480px;transform-origin:50% 50%}
+.label.b{background:#fff}
+.label b{display:block;font-size:37px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.label span{display:block;font-size:28px;font-weight:500;margin-top:8px}
+#usb{width:640px;height:250px}
+#usb .plug{position:absolute;left:530px;top:55px;width:110px;height:140px;background:#9AA6B0;border-radius:0 8px 8px 0}
+#usb .plug i{position:absolute;left:46px;width:30px;height:30px;background:#12171C}
+#usb .body{position:absolute;inset:0 100px 0 0;background:#1C49E0;border-radius:44px 22px 22px 44px}
+.price{font-size:150px;font-weight:800;letter-spacing:-.04em;line-height:1}
+.med{font-size:42px;font-weight:500;white-space:nowrap}
+#chat{width:800px;height:960px;background:#fff;border-radius:36px;overflow:hidden}
+#chat header{position:absolute;z-index:2;left:0;right:0;top:0;height:96px;background:#12171C;color:#fff;font-size:34px;font-weight:700;padding:27px 36px}
+#log{position:absolute;left:36px;right:36px;top:0}
+.m{margin-bottom:26px;font-size:31px;line-height:1.36;transform-origin:0 100%}
+.u{margin-left:auto;width:max-content;background:#1C49E0;color:#fff;border-radius:26px;padding:14px 30px;transform-origin:100% 100%}
+.c{background:#EDF1F4;border-radius:26px;padding:28px 30px}
+.c h3{font-size:36px;font-weight:800;margin-bottom:16px;letter-spacing:-.01em}
+.row{display:flex;justify-content:space-between;align-items:center;padding:13px 0}
+.row small{display:block;font-size:27px;color:#46525D}
+.row b{font-weight:700}
+.btn{background:#12171C;color:#fff;border-radius:16px;padding:13px 28px;font-weight:700;font-size:29px;text-align:center}
+.full{margin-top:16px}
+#cur{width:56px;height:56px;border-radius:50%;background:#FFC914;border:5px solid #12171C}
+</style>
+<div class="a" id="track"></div>
+<div class="a" id="ssd"></div>
+<div class="a label b" id="lab2"><b>DeepSeek-V4.1-Flash</b><span>510.3 GB · MIT license</span></div>
+<div class="a" id="usb"><div class="plug"><i style="top:24px"></i><i style="bottom:24px"></i></div><div class="body"></div>
+ <div class="a label" id="lab1" style="left:40px;top:54px;width:460px"><b>Qwen4-35B-A3B</b><span>113.7 GB · Apache-2.0</span></div></div>
+<div class="a h" id="h1">Open models are huge downloads.</div>
+<div class="a" id="count"></div>
+<div class="a s" id="s1">DeepSeek-V4.1-Flash-1017: over 11 hours at 100 Mbps</div>
+<div class="a h" id="h2">So put the weights on a drive.</div>
+<div class="a h" id="h3">Two models to choose from.</div>
+<div class="a" id="p1"><div class="price">$20</div><div class="med">128 GB USB drive</div></div>
+<div class="a" id="p2"><div class="price">$100</div><div class="med">1 TB portable SSD</div></div>
+<div class="a h" id="h4">Pick yours<br>in chat.</div>
+<div class="a" id="chat"><header>Open Model IRL</header><div id="log">
+ <div class="m u">hi</div>
+ <div class="m c"><h3>Pick a model</h3>
+  <div class="row"><div><b>Qwen4-35B-A3B</b><small>$20 on a 128 GB USB drive</small></div><div class="btn" id="b1">View</div></div>
+  <div class="row"><div><b>DeepSeek-V4.1-Flash-1017</b><small>$100 on a 1 TB portable SSD</small></div><div class="btn">View</div></div></div>
+ <div class="m c"><h3>Qwen4-35B-A3B</h3><div class="row"><span>Weights</span><b>113.7 GB, official release</b></div><div class="row"><span>License</span><b>Apache-2.0</b></div><div class="btn full" id="b2">Choose for $20</div></div>
+ <div class="m c"><h3>Review your pick</h3><div class="row"><span>Media</span><b>128 GB USB drive</b></div><div class="row"><span>Price</span><b>$20</b></div><div class="btn full" id="b3">Confirm pick</div></div>
+ <div class="m c">You picked <b>Qwen4-35B-A3B</b> on a 128 GB USB drive for <b>$20</b>.<br><br>Checkout isn't open yet, so no order was placed and you haven't been charged.</div>
+</div></div>
+<div class="a" id="cur"></div>
+<div class="a h" id="h5" style="font-size:176px">Open Model IRL</div>
+<div class="a s" id="s5" style="font-size:54px">Open model weights on physical media</div>
+<div class="a s" id="u5" style="font-size:54px;font-weight:800">asi1.ai/ai/open-model-irl</div>
+<div class="a s" id="n5">Preview. Checkout isn't open yet.</div>
+<script>
+const $=i=>document.getElementById(i),io=x=>x<.5?8*x**4:1-(-2*x+2)**4/2,out=x=>1-(1-x)**4;
+const k=(t,f,e=io)=>{if(t<=f[0][0])return f[0][1];for(let i=1;i<f.length;i++)if(t<f[i][0]){const[a,v]=f[i-1],[b,w]=f[i];return v+(w-v)*e((t-a)/(b-a))}return f.at(-1)[1]};
+const put=(el,x,y,s=1,r=0,o=1)=>{el.style.transform=`translate(${x}px,${y}px) scale(${s}) rotate(${r}deg)`;el.style.opacity=o;el.style.visibility=o<=.001?'hidden':'visible'};
+// text enters from below, leaves upward
+const txt=(el,t,x,y,a,b)=>put(el,x,y+k(t,[[a,60],[a+.6,0]],out)-k(t,[[b-.35,0],[b,50]],x=>x**3),1,0,Math.min(k(t,[[a,0],[a+.35,1]]),k(t,[[b-.35,1],[b,0]])));
+const M=[...document.querySelectorAll('.m')],at=[14.5,15.1,17.5,19.7,22.0];
+const taps=[[17.2,'b1'],[19.4,'b2'],[21.7,'b3']];
+window.render=t=>{
+ txt($('h1'),t,140,120,-.5,4.9);txt($('count'),t,125,290,-.5,4.9);txt($('s1'),t,140,790,1.2,4.9);
+ $('count').textContent=k(t,[[.2,0],[3.4,510.3]],x=>x).toFixed(1)+' GB';
+ // progress bar becomes the SSD
+ const g=(a,b,c,d,e)=>k(t,[[4.7,a],[5.6,b],[8.7,b],[9.6,c],[13.6,c],[14.4,d],[25.3,d],[26.2,e]]);
+ const fill=k(t,[[.2,64],[3.4,1640]],x=>x);
+ const X=k(t,[[4.7,140],[5.6,660],[8.7,660],[9.6,1120],[13.85,1120],[14.6,150],[25.2,150],[25.9,1130]]),Y=k(t,[[4.7,680],[5.6,390],[8.7,390],[9.6,330],[13.6,330],[14.1,690],[25.3,690],[26.2,610]]),W=t<4.7?fill:g(1640,600,600,460,520),H=g(64,400,400,307,347);
+ const s=$('ssd');s.style.width=W+'px';s.style.height=H+'px';s.style.borderRadius=k(t,[[4.7,32],[5.6,44]])+'px';put(s,X,Y);
+ const tr=$('track');tr.style.width='1640px';tr.style.height='64px';put(tr,140,680,1,0,t<4.7?1:0);
+ const sc=W/600,ls=k(t,[[6.1,1.9],[6.45,1]],x=>x*x);
+ const lab=$('lab2');put(lab,X+60*sc,Y+(H-140*sc)/2,1,0,t<6.1?0:1);
+ lab.style.transformOrigin='0 0';lab.style.transform=`translate(${X+W/2}px,${Y+H/2}px) scale(${sc*ls}) rotate(${k(t,[[6.1,-14],[6.45,-3]],x=>x*x)}deg) translate(-50%,-50%)`;
+ txt($('h2'),t,140,120,5.3,8.9);txt($('h3'),t,140,120,9.2,13.8);
+ const us=k(t,[[13.6,1],[14.4,.9],[25.3,.9],[26.2,.88]]);
+ put($('usb'),k(t,[[8.9,-760],[9.8,160],[13.6,160],[14.4,150],[25.3,150],[26.2,142]]),k(t,[[8.9,405],[13.6,405],[14.4,400],[25.6,400],[26.4,675]]),us);
+ txt($('p1'),t,170,790,10,13.8);txt($('p2'),t,1125,790,10.4,13.8);
+ txt($('h4'),t,140,120,14.2,25.4);
+ put($('chat'),1000,k(t,[[13.7,1120],[14.5,60],[25.2,60],[25.9,-1000]]));
+ // chat log scrolls so the newest message stays visible
+ const pos=M.map(m=>Math.min(124,960-28-(m.offsetTop+m.offsetHeight)));let f=[[0,124]];
+ M.forEach((m,i)=>{const v=pos[i];if(i)f.push([at[i],pos[i-1]],[at[i]+.45,v]);else f.push([at[0],v]);
+  const p=k(t,[[at[i],0],[at[i]+.4,1]],out);m.style.opacity=p;m.style.transform=`translateY(${(1-p)*40}px)`});
+ const ly=k(t,f);$('log').style.transform=`translateY(${ly}px)`;
+ // pointer: tracks each button, presses, leaves
+ let cx=1900,cy=1140,press=1;const base=b=>{let e=$(b),y=e.offsetTop,x=e.offsetLeft,p=e.offsetParent;while(p&&p.id!=='log'){y+=p.offsetTop;x+=p.offsetLeft;p=p.offsetParent}return[1036+x+e.offsetWidth*.86,60+y+e.offsetHeight*.45]};
+ const pts=taps.map(([q,b],i)=>{const[x,y]=base(b);return[q,x,y+pos[i+1]]});
+ const fx=[[16.1,1860]],fy=[[16.1,1140]];pts.forEach(([q,x,y],i)=>{if(i){fx.push([q-.65,pts[i-1][1]]);fy.push([q-.65,pts[i-1][2]])}fx.push([q-.15,x],[q+.25,x]);fy.push([q-.15,y],[q+.25,y])});
+ fx.push([22,pts[2][1]],[22.7,1860]);fy.push([22,pts[2][2]],[22.7,1140]);
+ cx=k(t,fx);cy=k(t,fy);taps.forEach(([q,b])=>{const d=Math.abs(t-q);if(d<.14)press=.75+.25*d/.14;$(b).style.background=t>=q?'#1C49E0':'#12171C'});
+ put($('cur'),cx,cy,press,0,t>16&&t<22.8?1:0);
+ txt($('h5'),t,130,90,25.7,99);txt($('s5'),t,142,300,26,99);txt($('u5'),t,142,400,26.3,99);txt($('n5'),t,142,488,26.6,99);
+};
+render(+(new URLSearchParams(location.search).get('t')||0));
+</script>

@@ -4,7 +4,7 @@ Merry Shipmas Fetch.ai uAgents / Agentverse Starter.
 Features:
 - Immediate ChatAcknowledgement on every inbound ChatMessage
 - Non-blocking Merry Shipmas telemetry via fetch_users_ping.track_shipmas_user(sender)
-  (only on non-empty user text messages, never on empty session control frames)
+  (only on non-empty user text or card taps, never on empty session control frames)
 - Hard 15-second SLA guard (asyncio.wait_for) with clean structured fallback
 - Bounded in-memory multi-turn conversation history per sender
 - Structured ASI:One response helper showing live model + latency proof
@@ -30,7 +30,8 @@ except ImportError:
     pass
 
 from fetch_users_ping import track_shipmas_user
-from llm_client import complete_sync, resolve_llm_config
+from llm_client import resolve_llm_config
+from shop import browse, handle_selection, handle_text, reset_pending
 
 logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(name)s: %(message)s")
 LOGGER = logging.getLogger("shipmas.fetch_agent")
@@ -104,6 +105,7 @@ def _append_history(sender: str, user_text: str, reply_text: str) -> None:
 
 def reset_history() -> None:
     _CONVERSATION_HISTORY.clear()
+    reset_pending()
 
 
 def extract_user_text(content_items: Sequence[object]) -> str:
@@ -115,6 +117,23 @@ def extract_user_text(content_items: Sequence[object]) -> str:
         if item_type == "text" and isinstance(text, str) and text.strip():
             text_parts.append(text.strip())
     return "\n".join(text_parts).strip()
+
+
+def extract_card_selection(content_items: Sequence[object]) -> dict | None:
+    """Return the selection from a card tap, or None if the message has no card response."""
+    from uagents_core.contrib.protocols.chat import MetadataContent
+    from uagents_core.contrib.protocols.chat.cards import extract_card_response
+
+    for item in content_items:
+        if isinstance(item, MetadataContent):
+            response = extract_card_response(item)
+            if response is None:
+                continue
+            if response.selection and not response.cancelled:
+                return response.selection
+            if response.cancelled or not response.text:
+                return {"action": "browse"}
+    return None
 
 
 def format_structured_reply(
@@ -145,27 +164,31 @@ def format_structured_reply(
 async def run_specialist_task(
     user_text: str,
     *,
+    sender: str = "local-tester",
+    selection: dict | None = None,
     history: list[dict[str, str]] | None = None,
 ) -> dict:
-    """
-    Replace or extend this function with your real tool call, external API call,
-    or stateful workflow. Keep total runtime well under 15 seconds.
-    """
-    return await asyncio.to_thread(complete_sync, user_text, history=history)
+    """Run one shop turn. Returns text, model, latency_ms and an optional card payload."""
+    if selection is not None:
+        return handle_selection(selection, sender)
+    return await handle_text(user_text, sender, history)
 
 
-async def handle_user_query(
+async def handle_user_turn(
     user_text: str,
     *,
+    selection: dict | None = None,
     sender: str = "local-tester",
     sla_seconds: float | None = None,
     worker: Callable[[str], Awaitable[dict]] | None = None,
     track_usage: bool = True,
-) -> str:
-    """Core async query handler enforcing the <15s SLA guard and telemetry ping."""
+) -> tuple[str, object | None]:
+    """Handle one text message or card tap under the <15s SLA guard. Returns (text, card payload)."""
     clean_text = (user_text or "").strip()
+    if selection is not None:
+        clean_text = f"[card tap] {selection.get('action', '')} {selection.get('sku', '')}".strip()
     if not clean_text:
-        return ""
+        return "", None
 
     if track_usage:
         track_shipmas_user(sender)
@@ -173,57 +196,54 @@ async def handle_user_query(
     deadline = _float_env("AGENT_SLA_SECONDS", 15.0) if sla_seconds is None else sla_seconds
     started = time.perf_counter()
     cfg = resolve_llm_config()
-    history = _get_history(sender)
 
     try:
-        if worker is not None:
-            result = await asyncio.wait_for(worker(clean_text), timeout=deadline)
-        else:
-            result = await asyncio.wait_for(
-                run_specialist_task(clean_text, history=history),
-                timeout=deadline,
+        task = (
+            worker(clean_text)
+            if worker is not None
+            else run_specialist_task(
+                clean_text, sender=sender, selection=selection, history=_get_history(sender)
             )
-        reply_summary = str(result.get("text", "")).strip()
-        _append_history(sender, clean_text, reply_summary)
-        return format_structured_reply(
-            title="Specialist Result",
-            summary=reply_summary,
-            actions=[
-                "Reply with a specific constraint to refine this result.",
-                "Ask me to run the next step in your workflow.",
-            ],
-            model=str(result.get("model", cfg["model_id"] or "unconfigured")),
-            latency_ms=int(result.get("latency_ms", 0)),
-            status="completed",
+        )
+        result = await asyncio.wait_for(task, timeout=deadline)
+        summary = str(result.get("text", "")).strip()
+        _append_history(sender, clean_text, summary)
+        return (
+            format_structured_reply(
+                title="Open Model IRL",
+                summary=summary,
+                model=str(result.get("model") or cfg["model_id"] or "unconfigured"),
+                latency_ms=int(result.get("latency_ms", 0)),
+                status="completed",
+            ),
+            result.get("card"),
         )
     except asyncio.TimeoutError:
-        elapsed_ms = int((time.perf_counter() - started) * 1000)
-        LOGGER.warning("SLA timeout after %d ms (deadline=%.1fs)", elapsed_ms, deadline)
-        return format_structured_reply(
-            title="Fast Fallback (SLA Guard Triggered)",
-            summary=(
-                "The upstream tool exceeded the agent's reply deadline, "
-                "so I returned early instead of hanging."
-            ),
-            actions=[
-                "Retry with a narrower request or fewer items.",
-                "Send 'status' to verify the agent is healthy.",
-            ],
-            model=cfg["model_id"] or "timeout-guard",
-            latency_ms=elapsed_ms,
-            status="fallback_timeout",
-        )
+        status = "fallback_timeout"
+        intro = "That took too long to answer, but here is what we offer:"
+        LOGGER.warning("SLA timeout (deadline=%.1fs)", deadline)
     except Exception as exc:
-        elapsed_ms = int((time.perf_counter() - started) * 1000)
-        LOGGER.error("Specialist task failed after %d ms: %s: %s", elapsed_ms, type(exc).__name__, exc)
-        return format_structured_reply(
-            title="Temporary Tool Error",
-            summary=f"Could not complete that request right now ({type(exc).__name__}).",
-            actions=["Try again in a few seconds with a concrete input."],
-            model=cfg["model_id"] or "error-guard",
-            latency_ms=elapsed_ms,
-            status="fallback_error",
-        )
+        status = "fallback_error"
+        intro = "Something went wrong with that request, but here is what we offer:"
+        LOGGER.error("Shop turn failed: %s: %s", type(exc).__name__, exc)
+
+    fallback = browse(intro)
+    return (
+        format_structured_reply(
+            title="Open Model IRL",
+            summary=fallback["text"],
+            model="catalog",
+            latency_ms=int((time.perf_counter() - started) * 1000),
+            status=status,
+        ),
+        fallback["card"],
+    )
+
+
+async def handle_user_query(user_text: str, **kwargs) -> str:
+    """Text-only wrapper around handle_user_turn (local tests and text clients)."""
+    text, _card = await handle_user_turn(user_text, **kwargs)
+    return text
 
 
 def create_uagent():
@@ -237,6 +257,7 @@ def create_uagent():
         TextContent,
         chat_protocol_spec,
     )
+    from uagents_core.contrib.protocols.chat.cards import create_card_content
 
     seed = os.getenv("AGENT_SEED", "").strip()
     if is_placeholder_seed(seed) and os.getenv("ALLOW_DEV_SEED", "").lower() != "true":
@@ -273,26 +294,31 @@ def create_uagent():
                 ctx.logger.info("Chat session ended (msg_id=%s)", msg.msg_id)
 
         user_text = extract_user_text(msg.content)
-        if not user_text:
+        selection = extract_card_selection(msg.content)
+        if not user_text and selection is None:
             return
 
-        # 3. Non-blocking Merry Shipmas usage ping (only for real user text messages)
+        # 3. Non-blocking Merry Shipmas usage ping (only for real user messages and card taps)
         track_shipmas_user(sender)
         ctx.logger.info("Handling inbound text (%d chars)", len(user_text))
 
         # 4. Run specialist workflow under the hard <15s SLA guard
-        reply_text = await handle_user_query(
+        reply_text, card = await handle_user_turn(
             user_text,
+            selection=selection,
             sender=sender,
             track_usage=False,  # Already tracked in step 3
         )
 
+        content = [TextContent(type="text", text=reply_text)]
+        if card is not None:
+            content.append(create_card_content(card, card_id=uuid4()))
         await ctx.send(
             sender,
             ChatMessage(
                 timestamp=datetime.now(timezone.utc),
                 msg_id=uuid4(),
-                content=[TextContent(type="text", text=reply_text)],
+                content=content,
             ),
         )
 
