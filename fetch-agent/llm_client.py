@@ -124,7 +124,8 @@ def complete_sync(
         "messages": messages,
     }
     if cfg["provider"] == "openai" and _is_reasoning_model(cfg["model_id"]):
-        body["max_completion_tokens"] = 320
+        # Reasoning tokens count against this cap, so leave headroom beyond the visible reply.
+        body["max_completion_tokens"] = 2000
     else:
         body["temperature"] = 0.2
         body["max_tokens"] = 320
@@ -157,8 +158,12 @@ def complete_sync(
     if choices:
         content = ((choices[0].get("message") or {}).get("content") or "").strip()
 
+    if not content:
+        reason = choices[0].get("finish_reason") if choices else "no choices"
+        raise RuntimeError(f"LLM returned no text ({cfg['provider']}, finish_reason={reason})")
+
     return {
-        "text": content or "Done. Reply with a follow-up task if you need another step.",
+        "text": content,
         "model": data.get("model") or cfg["model_id"],
         "provider": cfg["provider"],
         "latency_ms": latency_ms,
